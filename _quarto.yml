@@ -10,7 +10,7 @@ website:
     left:
       - about.qmd
       - text: Posts
-        href: posts/index.qmd
+        href: posts.qmd
       - text: Metrics
         href: metrics/index.qmd
       - text: Trade-Offs
