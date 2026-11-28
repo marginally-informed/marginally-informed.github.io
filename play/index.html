@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade-offs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a government statistical yearbook. Left: the State of the Nation report. Right: the cabinet table of 16 levers. One accent (civic green) for the player's own choices; amber and red only for warnings. */
+:root {
+  --paper: #f3f5f4; --card: #ffffff; --ink: #14211f; --muted: #5a6966; --line: #d5dcda;
+  --accent: #0d6b5a; --accent-soft: #dcefe9; --good: #23764a; --warn: #a86a00; --bad: #b3372e; --male: #5d7f96; --female: #b9836a; --scrim: rgba(10, 20, 18, 0.55);
+  --display: "Bricolage Grotesque", "Trebuchet MS", sans-serif; --body: "IBM Plex Sans", "Segoe UI", sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark;
+  --paper: #101917; --card: #18231f; --ink: #e6eeeb; --muted: #9aaaa5; --line: #2c3a36; --accent: #58c3ab; --accent-soft: #1d3a33; --good: #63c08a; --warn: #e0a84a; --bad: #ee8279; --male: #86aac2; --female: #d9a58c; --scrim: rgba(0, 0, 0, 0.7); } }
+:root[data-theme="dark"] { color-scheme: dark;
+  --paper: #101917; --card: #18231f; --ink: #e6eeeb; --muted: #9aaaa5; --line: #2c3a36; --accent: #58c3ab; --accent-soft: #1d3a33; --good: #63c08a; --warn: #e0a84a; --bad: #ee8279; --male: #86aac2; --female: #d9a58c; --scrim: rgba(0, 0, 0, 0.7); }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: 2.1rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.25rem; font-weight: 700; }
+h3 { font-size: 0.78rem; font-family: var(--body); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+p { margin: 0; }
+a { color: var(--accent); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 48px; display: flex; flex-direction: column; gap: 18px; }
+header.top { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-end; justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+header.top p { max-width: 62ch; color: var(--muted); }
+.yearbox { display: flex; gap: 22px; align-items: flex-end; text-align: right; }
+.yearbox .num { font-size: 1.9rem; font-weight: 500; line-height: 1; }
+.timeline { display: grid; grid-template-columns: repeat(18, 1fr); gap: 3px; }
+.timeline div { height: 10px; background: var(--line); border-radius: 2px; position: relative; }
+.timeline div.done { background: var(--accent); }
+.timeline div.now { background: var(--ink); }
+.timeline div.event::after { content: ""; position: absolute; left: 50%; top: -5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--warn); }
+.tl-labels { display: flex; justify-content: space-between; gap: 8px; font-size: 0.72rem; color: var(--muted); font-family: var(--mono); flex-wrap: wrap; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.panel > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline; }
+.sub { color: var(--muted); font-size: 0.86rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile .lab { font-size: 0.74rem; color: var(--muted); }
+.tile .val { font-family: var(--mono); font-size: 1.15rem; font-weight: 500; }
+.tile .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; }
+.delta { font-family: var(--mono); font-size: 0.74rem; }
+.delta.good { color: var(--good); } .delta.bad { color: var(--bad); } .delta.flat { color: var(--muted); }
+.spark { width: 64px; height: 22px; flex: none; }
+.spark polyline { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+.spark circle { fill: var(--accent); }
+.pill { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; background: transparent; font-family: var(--body); }
+button.pill { cursor: pointer; }
+.pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); } .pill.good { color: var(--good); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.story { display: flex; flex-direction: column; gap: 8px; }
+.story p { max-width: 66ch; }
+.src { font-size: 0.74rem; color: var(--muted); }
+.bar { display: flex; height: 22px; border-radius: 3px; overflow: hidden; border: 1px solid var(--line); }
+.bar span { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.76rem; color: var(--muted); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th, td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; padding-right: 0; padding-left: 8px; }
+th { font-weight: 600; color: var(--muted); font-size: 0.76rem; }
+.scroll { overflow-x: auto; }
+.scorebox { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; }
+.scorebox .big { font-family: var(--mono); font-size: 2rem; font-weight: 500; line-height: 1; }
+.meterbar { height: 8px; background: var(--line); border-radius: 4px; position: relative; overflow: visible; }
+.meterbar span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 4px; }
+.meterbar i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.lever { border: 1px solid var(--line); border-radius: 4px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+.lever.changed { border-color: var(--accent); background: var(--accent-soft); }
+.lever .head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.lever .name { font-weight: 600; }
+.lever .setting { font-size: 0.82rem; color: var(--muted); }
+.seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.seg button { font: inherit; font-family: var(--mono); font-size: 0.78rem; padding: 6px 0; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 3px; cursor: pointer; }
+.seg button:hover:not(:disabled) { border-color: var(--accent); }
+.seg button.on { background: var(--accent); color: var(--card); border-color: var(--accent); font-weight: 500; }
+.seg button.was { box-shadow: inset 0 -3px 0 var(--muted); }
+.seg button:disabled { opacity: 0.35; cursor: not-allowed; }
+.seg button:focus-visible, .btn:focus-visible, summary:focus-visible, .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lever details { font-size: 0.84rem; }
+.lever summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+.lever details dl { margin: 8px 0 2px; display: grid; grid-template-columns: 7.5em 1fr; gap: 6px 10px; }
+.lever details dt { font-weight: 600; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; padding-top: 1px; }
+.lever details dd { margin: 0; max-width: 60ch; }
+.lever details blockquote { margin: 8px 0 0; padding-left: 10px; border-left: 3px solid var(--accent); font-style: italic; }
+@media (max-width: 480px) { .lever details dl { grid-template-columns: 1fr; } }
+.sticky { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--line); margin: 0 -16px -16px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; border-radius: 0 0 6px 6px; }
+.btn { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 4px; border: 1px solid var(--accent); background: var(--accent); color: var(--card); cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.meter { display: flex; flex-direction: column; gap: 2px; font-size: 0.82rem; }
+.meter b { font-family: var(--mono); font-weight: 500; }
+.hh { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.hh .tile .val { font-size: 1rem; }
+.end h2 { font-size: 2rem; }
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.check { border: 1px solid var(--line); border-left: 5px solid var(--bad); border-radius: 4px; padding: 8px 10px; }
+.check.yes { border-left-color: var(--good); }
+.check b { display: block; font-family: var(--display); font-size: 1.05rem; }
+code.share { display: block; font-family: var(--mono); font-size: 0.74rem; word-break: break-all; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 8px; }
+footer { color: var(--muted); font-size: 0.82rem; display: flex; flex-direction: column; gap: 6px; }
+footer ul { margin: 0; padding-left: 18px; columns: 2 280px; }
+svg text { fill: var(--muted); font-family: var(--mono); font-size: 9px; }
+.modal { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+.modal[hidden] { display: none; }
+.modal .card { background: var(--card); color: var(--ink); border-radius: 8px; border-top: 6px solid var(--warn); max-width: 640px; width: 100%; max-height: calc(100% - 32px); overflow-y: auto; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.3); }
+.modal .card h2 { font-size: 1.6rem; }
+.modal .card p { max-width: 64ch; }
+.modal .real { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.modal ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+@media (prefers-reduced-motion: no-preference) { .seg button, .lever { transition: background-color 0.12s, border-color 0.12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Trade-offs</h1>
+      <p>Can you build a prosperous, equitable, happy and self-sustaining society when every decision has costs, benefits, unintended consequences and long-term implications? You govern one fictional country from 1960 to 2032, one four-year term at a time.</p>
+    </div>
+    <div class="yearbox"><div><h3>Score</h3><div class="num" id="scoreLabel">0</div></div><div><h3 id="termLabel">Term 1 of 18</h3><div class="num" id="yearLabel">1960</div></div></div>
+  </header>
+  <div>
+    <div class="timeline" id="timeline"></div>
+    <div class="tl-labels"><span>1960</span><span>1972 oil shocks</span><span>1980 rate shock</span><span>2000 import shock</span><span>2008 bank crisis</span><span>2020 pandemic</span><span>2032</span></div>
+  </div>
+  <div id="endMount"></div>
+  <div class="cols">
+    <section class="panel" id="report" aria-live="polite"></section>
+    <section class="panel" id="cabinet"></section>
+  </div>
+  <footer>
+    <p>A teaching model, not a forecast. Every relationship is a simplified version of published research; sizes are approximate and several are disputed. All places are fictional. Dollar figures are in 2024 US dollars, adjusted for inflation, assuming the country starts at $15,000 per person in 1960.</p>
+    <ul id="sources"></ul>
+  </footer>
+</div>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="card" id="modalCard" tabindex="-1"></div></div>
+<script>
+// Trade-offs: model engine, v0.3
+// Pure functions: newGame() -> state; step(state, policy) -> state after one 4-year term.
+// Every coefficient lives in P (parameters) so rebalancing is a data edit.
+// "row N" comments point at the Evidence register.
+
+const LEVERS = [
+  // key, group, label, settings (0..4)
+  ['taxLevel', 'Tax', 'Overall tax take', ['20% of output', '25%', '30%', '36%', '43%']],
+  ['progressivity', 'Tax', 'Progressivity', ['Flat', 'Mild', 'Moderate', 'Steep', 'Very steep']],
+  ['taxMix', 'Tax', 'Tax mix', ['Mostly income and business', 'Leaning income', 'Balanced', 'Leaning consumption and property', 'Mostly consumption and property']],
+  ['pensions', 'Safety net', 'Pension generosity', ['Minimal', 'Basic', 'Standard', 'Generous', 'Very generous']],
+  ['retireAge', 'Safety net', 'Retirement age', ['60', '62', '65', '67', '70']],
+  ['workBenefits', 'Safety net', 'Unemployment and income support', ['Minimal', 'Basic', 'Standard', 'Generous', 'Very generous']],
+  ['family', 'Safety net', 'Family policy', ['Minimal', 'Basic', 'Standard', 'Generous', 'Very generous']],
+  ['health', 'Services', 'Health coverage', ['Mostly private', 'Private with safety net', 'Mixed', 'Universal with co-pays', 'Universal and free']],
+  ['education', 'Services', 'Education spending', ['3% of output', '4%', '5%', '6%', '7%']],
+  ['landUse', 'Housing', 'Land-use rules', ['Very restrictive', 'Restrictive', 'Moderate', 'Permissive', 'Very permissive']],
+  ['socialHousing', 'Housing', 'Social housing building', ['None', 'Low', 'Moderate', 'High', 'Very high']],
+  ['rentControl', 'Housing', 'Rent regulation', ['None', 'Light', 'Moderate', 'Strict', 'Very strict']],
+  ['bargaining', 'Work', 'Collective bargaining', ['Firm by firm, rare', 'Limited', 'Mixed', 'Sector-wide', 'Economy-wide']],
+  ['jobProtection', 'Work', 'Job protection', ['Hire and fire at will', 'Light', 'Moderate', 'Strict', 'Very strict']],
+  ['trade', 'Borders', 'Trade openness', ['Protected', 'Guarded', 'Moderate', 'Open', 'Very open']],
+  ['immigration', 'Borders', 'Immigration', ['Closed', 'Low', 'Moderate', 'High', 'Very high']],
+];
+const KEYS = LEVERS.map(l => l[0]);
+
+const P = {
+  dollars1960: 15000, // income per person in 1960, in 2024 US dollars
+  startYear: 1960, termYears: 4, terms: 18, pop0: 10e6,
+  // exogenous paths [year, value], linearly interpolated
+  tfrBase: [[1960, 3.3], [1964, 3.2], [1968, 2.9], [1972, 2.6], [1976, 2.25], [1980, 2.1], [1984, 1.95], [1988, 1.9], [1992, 1.85], [1996, 1.72], [2000, 1.68], [2008, 1.75], [2012, 1.72], [2016, 1.68], [2020, 1.58], [2024, 1.5], [2032, 1.46], [2052, 1.45]],
+  e0Base: [[1960, 67.8], [1980, 72.6], [2000, 77.0], [2012, 80.0], [2020, 80.7], [2024, 81.1], [2032, 82.2], [2052, 84.6]],
+  meanAgeBirth: [[1960, 27.5], [1980, 27.0], [2000, 28.6], [2022, 30.9], [2052, 31.5]],
+  prodGrowth: [[1960, 3.6], [1971, 3.6], [1972, 1.9], [1979, 1.9], [1980, 1.7], [2007, 1.7], [2008, 0.9], [2019, 0.9], [2020, 1.0], [2052, 1.0]], // % a year, output per worker
+  empBase: [[1960, 0.64], [2020, 0.75], [2032, 0.76], [2052, 0.76]], // share of 20-59s in work at reference unemployment
+  shockU: [[1960, 0], [1968, 0], [1972, 0.015], [1976, 0.025], [1980, 0.02], [1984, 0.02], [1988, 0.02], [1992, 0.035], [1996, 0.025], [2000, 0.015], [2004, 0.012], [2008, 0.035], [2012, 0.03], [2016, 0.012], [2020, 0.015], [2024, 0.008], [2052, 0.008]],
+  giniTide: [[1960, 0.385], [1972, 0.365], [1980, 0.375], [1990, 0.395], [2000, 0.405], [2010, 0.41], [2020, 0.41], [2032, 0.42], [2052, 0.43]], // market Gini at reference policy (rows 24, 25, 32)
+  realRate: [[1960, 0.01], [1971, 0.01], [1972, -0.01], [1979, -0.01], [1980, 0.03], [1999, 0.03], [2000, 0.015], [2019, 0.015], [2020, 0.01], [2052, 0.015]],
+  housingRef: [[1960, 20], [2032, 31], [2052, 33]],
+  healthNeed: y => 0.04 + 0.00058 * (Math.min(y, 2032) - 1960) + 0.0003 * Math.max(0, y - 2032), // total health need as share of output before age mix (row 28)
+  // budget tables, % of output
+  taxTake: [20, 25, 30, 36, 43],
+  otherRevenue: 3.5,
+  pensionRepl: [0.15, 0.23, 0.31, 0.39, 0.47],
+  retireAges: [60, 62, 65, 67, 70],
+  workBen: [0.8, 1.6, 2.6, 3.6, 4.8],
+  disabRepl: [0.15, 0.22, 0.30, 0.38, 0.45],
+  familySpend: [0.3, 1.0, 1.8, 2.6, 3.5],
+  healthPublicShare: [0.25, 0.45, 0.65, 0.78, 0.92],
+  healthOverhead: [1.30, 1.15, 1.05, 1.00, 1.06], // row 18 (uncovered systems cost more), row 9 (free care raises use)
+  eduSpend: [3, 4, 5, 6, 7],
+  socHousingSpend: [0, 0.2, 0.5, 0.9, 1.3],
+  coreSpend: 15,
+  migRate: [0, 0.0015, 0.003, 0.005, 0.008], // net migrants per person per year
+  debt0: 0.30,
+  // behavioural coefficients (per lever step from the middle setting unless noted)
+  tfr: { family: 0.09, housing: -0.008, housingCap: 0.15, unemp: -2.0, workBen: 0.02, imm: 0.01 }, // rows 4, 23
+  e0: { health: 0.7, gini: -8, edu: 0.2, speed: 0.4 },
+  prod: { edu: 0.12, pensions: -0.02, bargaining: -0.02, taxLevel: -0.07, prog: -0.02, mix: 0.035, trade: 0.09, jobProt: -0.05, land: 0.04, trust: 0.008, imm: 0.02, debtOver100: -0.2, debtDragMax: -1.0 }, // pp a year; rows 3, 6, 17, 19, 20, 21, 22
+  unemp: { base: 0.04, jobProt: 0.006, jobProtShock: 0.12, tradeShock: 0.08, bargaining: 0.001, workBen: 0.006, taxLevel: 0.003, tradeShockEra: 0.009 }, // rows 16, 20, 21
+  emp: { family: 0.01, bargaining: -0.006, uPass: 0.8, lateCareer: 0.65, disabilityShare: 0.25 }, // row 15
+  gini: { bargaining: -0.018, edu: -0.006, trade: 0.007, unemp: 0.5, imm: 0.002 },
+  redis: { base: 0.02, tax: 0.011, workBen: 0.035, family: 0.02, pensions: 0.03, health: 0.01, mixRegressive: 0.012, min: 0.03, max: 0.46 }, // row 1
+  leak: { prog: 0.004, mixRelief: 0.15 }, // row 3
+  housing: { drift: 1.2, pop: 120, land: -0.45, social: -0.45, rcErosion: 0.25, rcStockStep: 0.25, rcStockCap: 3, rcInsiderRelief: 1.2, rcOutsiderCost: 1.0, floor: 14 }, // rows 5, 30
+  trust: { start: 55, speed: 0.25, land: -1.5, gini: -80, unemp: -150, imm: -1.0, edu: 0.5, health: 1.0, tradeEra: -2.5, bargaining: 2.0 }, // rows 22, 27
+  eduLag: 0.22,
+  elderlyPoverty: [42, 24, 13, 8, 5], // % of over-65s below half the median income, by pension setting
+  wellbeing: { retireAge: -0.04, jobProtection: 0.05, workBenefits: 0.03 },
+  // inflation, % a year (v0.3)
+  inflAnchor: [[1960, 2.5], [1968, 3.5], [1972, 4.5], [1980, 4], [1988, 3], [1996, 2.2], [2052, 2]],
+  inflSupply: { 1972: 6, 1976: 4.5, 2020: 3.2 }, // energy shocks and the post-pandemic surge
+  infl: { persist: 0.35, deficit: 0.25, phillips: -40, bargaining: 0.1, bargainShock: 0.45, trade: -0.3, growthDrag: 0.08, happy: 0.015, approval: 1.2, trust: 1.0, memory: 0.5, rateDrag: 0.003, volcker: 0.0035 },
+  scar: { threshold: 0.08, loss: 0.5 }, // long unemployment spells destroy skills (hysteresis)
+  mobility: [[1960, 0], [1985, 0], [2005, 1], [2052, 1]], // capital mobility: income and business taxes leak more
+  mobilityLeak: 0.22,
+  eraJobProt: [[1960, 0.15], [1985, 1], [2000, 2.0], [2052, 2.0]],
+  eraImm: [[1960, 0.5], [2000, 1.5], [2052, 1.8]],
+  eraEdu: [[1960, 0.5], [1985, 1.2], [2052, 1.4]],
+  eraTrade: [[1960, 0.4], [1985, 1], [2000, 1.3], [2052, 1.3]],
+  retireRef: 12, retirePenalty: 0.015, // working past (life expectancy - 12) costs wellbeing
+  happyWeights: { income: 0.28, health: 0.20, security: 0.22, equality: 0.10, trust: 0.20 }, // provisional, rows 7, 8
+};
+
+const interp = (pts, x) => {
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); }
+  return pts[pts.length - 1][1];
+};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------- demography ----------
+const MAXA = 100;
+const qCache = new Map();
+function lifeExp(q) { let l = 1, e = 0; for (let a = 0; a <= MAXA; a++) { const d = l * q[a]; e += l - d / 2; l -= d; } return e + l * 2; }
+function qTable(e0raw) { // Gompertz-Makeham schedule solved to hit a target life expectancy
+  const e0 = Math.round(e0raw * 10) / 10; if (qCache.has(e0)) return qCache.get(e0);
+  const q0 = clamp(0.004 * Math.exp((80 - e0) * 0.17), 0.0015, 0.2);
+  const make = b => { const q = new Float64Array(MAXA + 1); q[0] = q0; for (let a = 1; a <= MAXA; a++) q[a] = Math.min(0.7, 0.0004 + b * Math.exp(0.095 * a)); return q; };
+  let lo = 1e-7, hi = 1e-2;
+  for (let i = 0; i < 40; i++) { const mid = Math.sqrt(lo * hi); if (lifeExp(make(mid)) > e0) lo = mid; else hi = mid; }
+  const q = make(Math.sqrt(lo * hi)); qCache.set(e0, q); return q;
+}
+function asfr(tfr, meanAge) { const f = new Float64Array(MAXA + 1); let s = 0; for (let a = 15; a <= 49; a++) { f[a] = Math.exp(-0.5 * ((a - meanAge) / 5.5) ** 2); s += f[a]; } for (let a = 15; a <= 49; a++) f[a] *= tfr / s; return f; }
+const MIGW = (() => { const w = new Float64Array(MAXA + 1); let s = 0; for (let a = 0; a <= 50; a++) { w[a] = a < 18 ? 0.5 : a < 35 ? 2.2 : 0.8; s += w[a]; } for (let a = 0; a <= 50; a++) w[a] /= s; return w; })();
+function yearStep(F, M, tfr, meanAge, e0, migRate) {
+  const qf = qTable(e0 + 2.7), qm = qTable(e0 - 2.7), f = asfr(tfr, meanAge);
+  let births = 0, pop = 0; for (let a = 0; a <= MAXA; a++) { births += F[a] * f[a]; pop += F[a] + M[a]; }
+  const nF = new Float64Array(MAXA + 1), nM = new Float64Array(MAXA + 1);
+  for (let a = MAXA; a >= 1; a--) { nF[a] = F[a - 1] * (1 - qf[a - 1]); nM[a] = M[a - 1] * (1 - qm[a - 1]); }
+  nF[MAXA] += F[MAXA] * (1 - qf[MAXA]); nM[MAXA] += M[MAXA] * (1 - qm[MAXA]);
+  nF[0] = births * 0.488 * (1 - qf[0] / 2); nM[0] = births * 0.512 * (1 - qm[0] / 2);
+  const mig = pop * migRate; for (let a = 0; a <= 50; a++) { nF[a] += mig * MIGW[a] / 2; nM[a] += mig * MIGW[a] / 2; }
+  return [nF, nM];
+}
+function initialPopulation() { // burn-in from 1860 so the 1960 pyramid carries the post-war baby boom
+  let F = new Float64Array(MAXA + 1).fill(1), M = new Float64Array(MAXA + 1).fill(1);
+  for (let y = 1860; y < 1960; y++) {
+    const tfr = y < 1930 ? 5.6 - 2.8 * (y - 1860) / 70 : y < 1945 ? 2.5 : 2.9 + 0.4 * (y - 1945) / 15;
+    [F, M] = yearStep(F, M, tfr, 28, 33 + (67.8 - 33) * Math.pow((y - 1860) / 100, 2.2), 0);
+  }
+  let s = 0; for (let a = 0; a <= MAXA; a++) s += F[a] + M[a];
+  for (let a = 0; a <= MAXA; a++) { F[a] *= P.pop0 / s; M[a] *= P.pop0 / s; }
+  return [F, M];
+}
+function ageSum(F, M, lo, hi) { let s = 0; for (let a = lo; a <= Math.min(hi, MAXA); a++) s += F[a] + M[a]; return s; }
+
+// ---------- game ----------
+function newGame() {
+  const [F, M] = initialPopulation();
+  const gdppc0 = (ageSum(F, M, 20, 59) * 0.64 + ageSum(F, M, 60, 64) * 0.64 * P.emp.lateCareer) / P.pop0;
+  return { year: P.startYear, F, M, prod: 1, debt: P.debt0, eduStock: 1, trust: P.trust.start, housing: 20, rcStock: 0, e0Adj: 0, prevFamily: 1, tfrAdjPrev: 0, crisisU: 0, infl: 2.5, inflMemory: 2.5, lastDeficit: 1, gdppc0, history: [], flags: [] };
+}
+
+function step(s, pol, opts = {}) {
+  const y0 = s.year, c = k => pol[k] - 2;
+  const noShocks = !!opts.noShocks;
+  const n = { ...s, history: s.history, flags: [] };
+  // slow stocks
+  n.eduStock = s.eduStock + P.eduLag * (pol.education - s.eduStock);
+  n.rcStock = clamp(s.rcStock + P.housing.rcStockStep * (pol.rentControl - 1), 0, P.housing.rcStockCap);
+  const retAge = P.retireAges[pol.retireAge];
+  // unemployment
+  const tradeEra = y0 >= 2000 && y0 < 2012 && !noShocks;
+  const shock = noShocks ? 0.008 : interp(P.shockU, y0);
+  const eJP = interp(P.eraJobProt, y0), eEdu = interp(P.eraEdu, y0), eTr = interp(P.eraTrade, y0);
+  let u = P.unemp.base + shock * (1 + P.unemp.jobProtShock * c('jobProtection') + P.unemp.tradeShock * c('trade')) + P.unemp.bargaining * c('bargaining') + P.unemp.jobProt * eJP * c('jobProtection') + P.unemp.workBen * c('workBenefits') + P.unemp.taxLevel * c('taxLevel');
+  const volcker = !noShocks && (y0 === 1980 || y0 === 1984) ? P.infl.volcker * Math.max(0, s.inflMemory - 4) * (y0 === 1984 ? 0.5 : 1) : 0; // central bank breaks inflation
+  u += volcker;
+  if (tradeEra) u += P.unemp.tradeShockEra * c('trade') * (1 - 0.2 * c('workBenefits'));
+  u = clamp(u + (s.crisisU || 0), 0.02, 0.25);
+  const uRef = P.unemp.base + shock;
+  // inflation (v0.3)
+  const supply = noShocks ? 0 : (P.inflSupply[y0] || 0);
+  let infl = P.infl.persist * s.infl + (1 - P.infl.persist) * interp(P.inflAnchor, y0) + supply * (1 + P.infl.bargainShock * c('bargaining'))
+    + Math.min(2.5, P.infl.deficit * Math.max(0, s.lastDeficit - 2)) + P.infl.phillips * (u - uRef - 0.005) + P.infl.bargaining * c('bargaining') + P.infl.trade * c('trade') + (s.crisisU ? 2 : 0);
+  infl = clamp(infl, -0.5, 25);
+  const inflMemory = (1 - P.infl.memory) * s.inflMemory + P.infl.memory * infl;
+  // productivity growth, % a year
+  let g = interp(P.prodGrowth, y0 + 1) - P.infl.growthDrag * Math.max(0, infl - 5) + P.prod.edu * eEdu * (n.eduStock - 2) + P.prod.taxLevel * c('taxLevel') + P.prod.prog * c('progressivity') + P.prod.mix * c('taxMix')
+    + P.prod.pensions * c('pensions') + P.prod.bargaining * c('bargaining') + P.prod.trade * eTr * c('trade') + P.prod.jobProt * eJP * c('jobProtection') + P.prod.land * c('landUse') + P.prod.trust * (s.trust - 55) + P.prod.imm * interp(P.eraImm, y0) * c('immigration')
+    + Math.max(P.prod.debtDragMax, P.prod.debtOver100 * Math.max(0, s.debt - 1));
+  g = Math.max(g, -3);
+  // demography + economy, year by year
+  let F = s.F, M = s.M, prod = s.prod, debt = s.debt, H = s.housing;
+  const pop0 = ageSum(F, M, 0, MAXA);
+  const famEff = 0.5 * pol.family + 0.5 * s.prevFamily - 2;
+  const outsiderH = H + P.housing.rcOutsiderCost * pol.rentControl;
+  const tfrAdj = P.tfr.family * famEff + clamp(P.tfr.housing * (outsiderH - interp(P.housingRef, y0)), -P.tfr.housingCap, P.tfr.housingCap) + P.tfr.unemp * (u - uRef) + P.tfr.workBen * c('workBenefits') + P.tfr.imm * c('immigration');
+  let last = {};
+  if (u > P.scar.threshold) prod *= 1 - Math.min(0.025, P.scar.loss * (u - P.scar.threshold));
+  // level shocks at the start of the term
+  if (!noShocks && y0 === 2008) { prod *= s.debt > 1 ? 0.94 : 0.96; debt += 0.06; n.flags.push('financial crisis'); }
+  if (!noShocks && y0 === 2020) { prod *= 0.985; debt += Math.max(0.03, 0.10 - 0.015 * pol.workBenefits - 0.01 * pol.health); n.flags.push('pandemic'); }
+  if (!noShocks && (y0 === 1972 || y0 === 1976)) n.flags.push('energy crisis');
+  if (!noShocks && y0 === 2020) n.flags.push('price surge');
+  if (tradeEra) n.flags.push('import shock');
+  if (!noShocks && volcker > 0.003) n.flags.push('interest rate shock');
+  let gdpPrev = null, deficitSum = 0, lastBudget = null;
+  for (let k = 0; k < P.termYears; k++) {
+    const y = y0 + k;
+    const e0 = interp(P.e0Base, y) + s.e0Adj;
+    [F, M] = yearStep(F, M, clamp(interp(P.tfrBase, y) + tfrAdj, 0.8, 4), interp(P.meanAgeBirth, y), e0, P.migRate[pol.immigration]);
+    prod *= 1 + g / 100;
+    const pop = ageSum(F, M, 0, MAXA);
+    const E = clamp(interp(P.empBase, y) + P.emp.family * c('family') + P.emp.bargaining * c('bargaining') - P.emp.uPass * (u - uRef), 0.4, 0.9);
+    const prime = ageSum(F, M, 20, Math.min(59, retAge - 1)), late = retAge > 60 ? ageSum(F, M, 60, retAge - 1) : 0;
+    const postRet = ageSum(F, M, retAge, retAge + 4) * 0.08;
+    const workers = prime * E + late * E * P.emp.lateCareer + postRet;
+    const disabled = late * (1 - E * P.emp.lateCareer) * P.emp.disabilityShare; // row 15: benefits leak into each other
+    const retirees = ageSum(F, M, retAge, MAXA);
+    const gdp = workers * prod;
+    const share65 = ageSum(F, M, 65, MAXA) / pop, shareU20 = ageSum(F, M, 0, 19) / pop;
+    // budget, % of output
+    const leak = P.leak.prog * pol.progressivity * pol.taxLevel * (1 - P.leak.mixRelief * pol.taxMix) + interp(P.mobility, y) * P.mobilityLeak * ((4 - pol.taxMix) / 4) * (pol.taxLevel / 4);
+    const revenue = P.taxTake[pol.taxLevel] * (1 - leak) * (1 + 0.5 * (E - interp(P.empBase, y))) + P.otherRevenue;
+    const pensions = 100 * 0.6 * P.pensionRepl[pol.pensions] * retirees / workers;
+    const healthTotal = 100 * P.healthNeed(y) * (0.75 + 2.2 * share65) * P.healthOverhead[pol.health];
+    const healthPublic = healthTotal * P.healthPublicShare[pol.health];
+    const edu = P.eduSpend[pol.education] * Math.sqrt(shareU20 / 0.30);
+    const work = P.workBen[pol.workBenefits] * (1 + 6 * (u - 0.05)) + 100 * 0.6 * P.disabRepl[pol.workBenefits] * disabled / workers;
+    const fam = P.familySpend[pol.family], soc = P.socHousingSpend[pol.socialHousing];
+    const primary = pensions + healthPublic + edu + work + fam + soc + P.coreSpend;
+    const r = (noShocks ? 0.015 : interp(P.realRate, y)) + (y >= 1980 ? Math.min(0.012, P.infl.rateDrag * Math.max(0, inflMemory - 4)) : 0) + 0.03 * Math.max(0, debt - 0.9) + (debt > 1.5 ? 0.02 : 0);
+    const gr = gdpPrev ? gdp / gdpPrev - 1 : g / 100 + 0.005;
+    const interest = 100 * debt * Math.max(r, 0);
+    debt = debt * (1 + r) / (1 + gr) + (primary - revenue) / 100;
+    debt = Math.max(debt, -0.5);
+    deficitSum += primary + interest - revenue;
+    gdpPrev = gdp;
+    lastBudget = { revenue, pensions, healthPublic, healthTotal, edu, work, fam, soc, core: P.coreSpend, interest, spending: primary + interest };
+    last = { pop, E, workers, retirees, gdp, share65, shareU20, e0, oldAge: 100 * ageSum(F, M, 65, MAXA) / ageSum(F, M, 20, 64), workingAge: ageSum(F, M, 20, 64) };
+  }
+  const popG = Math.pow(last.pop / pop0, 1 / P.termYears) - 1;
+  // housing (rows 5, 30)
+  H = Math.max(P.housing.floor, H + P.housing.drift + P.housing.pop * popG + P.housing.land * pol.landUse + P.housing.social * pol.socialHousing + P.housing.rcErosion * n.rcStock);
+  const insiderH = Math.max(12, H - P.housing.rcInsiderRelief * pol.rentControl), newcomerH = H + P.housing.rcOutsiderCost * pol.rentControl;
+  // distribution (rows 1, 24, 25, 32)
+  const yEnd = y0 + P.termYears;
+  const giniM = clamp(interp(P.giniTide, yEnd) + P.gini.bargaining * c('bargaining') + P.gini.edu * (n.eduStock - 2) * (yEnd > 1980 ? 1.5 : 1) + P.gini.trade * c('trade') * (yEnd > 1990 ? 1 : 0.4) * (tradeEra ? 3 : 1) + P.gini.unemp * (u - 0.06) + P.gini.imm * c('immigration'), 0.25, 0.6);
+  const R = clamp(P.redis.base + P.redis.tax * pol.taxLevel * (0.3 + 0.35 * pol.progressivity) * (1 - 0.12 * c('taxMix')) + P.redis.workBen * pol.workBenefits + P.redis.family * pol.family + P.redis.pensions * pol.pensions + P.redis.health * pol.health - P.redis.mixRegressive * c('taxMix'), P.redis.min, P.redis.max);
+  const giniD = giniM * (1 - R);
+  const elderlyPoverty = P.elderlyPoverty[pol.pensions]; // row 29
+  const poverty = Math.max(2, (giniD - 0.14) * 65) * (1 - last.share65) + elderlyPoverty * last.share65;
+  const ige = clamp(0.15 + 2.4 * (giniD - 0.25) - 0.02 * (n.eduStock - 2), 0.08, 0.7); // row 2
+  // life expectancy adjustment (phases in)
+  const gdppc = last.gdp / last.pop;
+  const e0Target = P.e0.health * c('health') + P.e0.gini * (giniD - 0.30) + P.e0.edu * (n.eduStock - 2);
+  n.e0Adj = s.e0Adj + P.e0.speed * (e0Target - s.e0Adj);
+  // trust (rows 22, 27)
+  const trustTarget = 60 + P.trust.land * c('landUse') + P.trust.gini * (giniD - 0.30) + P.trust.unemp * (u - 0.06) + P.trust.imm * (1 + 12 * Math.max(0, u - 0.06)) * c('immigration') + P.trust.bargaining * c('bargaining') * (supply > 0 ? 0 : 1) + P.trust.edu * (n.eduStock - 2) + P.trust.health * c('health') + (tradeEra && pol.workBenefits < 3 ? P.trust.tradeEra * c('trade') : 0) - P.infl.trust * Math.max(0, infl - 5);
+  n.trust = clamp(s.trust + P.trust.speed * (trustTarget - s.trust), 5, 95);
+  n.crisisU = 0;
+  if (debt > 1.8) { // lenders stop: restructuring, recession, lost trust
+    n.flags.push('debt crisis'); debt = 1.3; prod *= 0.95; n.trust = Math.max(5, n.trust - 10); n.crisisU = 0.03;
+  }
+  Object.assign(n, { year: yEnd, F, M, prod, debt, housing: H, prevFamily: pol.family, tfrAdjPrev: tfrAdj, infl, inflMemory, lastDeficit: deficitSum / P.termYears });
+  const tfr = clamp(interp(P.tfrBase, yEnd - 1) + tfrAdj, 0.8, 4);
+  const out = { year: yEnd, pop: last.pop, tfr, e0: last.e0, oldAge: last.oldAge, share65: 100 * last.share65, shareU20: 100 * last.shareU20, workingAge: last.workingAge,
+    gdppc, gdpIndex: 100 * gdppc / s.gdppc0, income: P.dollars1960 * gdppc / s.gdppc0, inflation: infl, retAge, employment: 100 * last.E, unemployment: 100 * u, prodGrowth: g, giniM, giniD, redistribution: 100 * R, poverty, elderlyPoverty, ige,
+    housing: H, insiderH, newcomerH, trust: n.trust, debt: 100 * debt, deficit: deficitSum / P.termYears, budget: lastBudget, flags: n.flags, policy: { ...pol } };
+  n.history = s.history.concat([out]);
+  out.happiness = happiness(out, n, pol);
+  return n;
+}
+
+function happiness(o, n, pol) { // 0-100 index built like the World Happiness Report's explanatory model (rows 7, 8)
+  const income = clamp(Math.log(o.gdppc / n.gdppc0) / Math.log(6), 0, 1);
+  const health = clamp((o.e0 - 65) / 20, 0, 1);
+  const hSec = 0.7 * o.insiderH + 0.3 * o.newcomerH;
+  const oop = 1 - P.healthPublicShare[pol.health];
+  const security = clamp(1 - 0.5 * (o.share65 / 100) * (o.elderlyPoverty / 42) - (0.40 * o.unemployment / 12 + 0.25 * o.poverty / 20 + 0.20 * (hSec - 15) / 25 + 0.15 * oop) + P.wellbeing.jobProtection * (pol.jobProtection - 2) + P.wellbeing.workBenefits * (pol.workBenefits - 2) + clamp(-P.retirePenalty * (o.retAge - (o.e0 - P.retireRef)), -0.25, 0.05) - P.infl.happy * Math.max(0, o.inflation - 3), 0, 1);
+  const equality = clamp(0.6 * (1 - (o.giniD - 0.2) / 0.25) + 0.4 * (1 - o.ige / 0.6), 0, 1);
+  const trust = o.trust / 100;
+  const w = P.happyWeights, parts = { income, health, security, equality, trust };
+  let t = 0; for (const k in w) t += w[k] * parts[k];
+  o.happinessParts = parts; return 100 * t;
+}
+
+// Self-sustaining test: freeze policy, switch off shocks, run 20 more years.
+function sustainability(s, pol) {
+  let f = s; for (let i = 0; i < 5; i++) f = step(f, pol, { noShocks: true });
+  const end = s.history[s.history.length - 1], fut = f.history[f.history.length - 1], mid = f.history[f.history.length - 3];
+  const checks = {
+    debtContained: fut.debt < 100,
+    debtStable: fut.debt < 90 || fut.debt - mid.debt < 15,
+    workforceHolds: fut.workingAge / end.workingAge > 0.85,
+    livingStandardsHold: fut.gdppc >= end.gdppc,
+  };
+  return { pass: Object.values(checks).every(Boolean), checks, debt2052: fut.debt, workingAgeChange: 100 * (fut.workingAge / end.workingAge - 1), oldAge2052: fut.oldAge };
+}
+
+function play(policyFn) { // policyFn(termIndex, state) -> policy object
+  let s = newGame(); let pol;
+  for (let i = 0; i < P.terms; i++) { pol = policyFn(i, s); s = step(s, pol); }
+  const end = s.history[s.history.length - 1];
+  return { state: s, end, sustain: sustainability(s, pol) };
+}
+
+
+
+// ---------- overall score, 0 to 1000 ----------
+function score(history, sustain) {
+  const avg = history.reduce((t, o) => t + o.happiness, 0) / history.length, o = history[history.length - 1];
+  const sc = v => clamp(v, 0, 1);
+  const parts = {
+    lifetime: 400 * sc((avg - 30) / 45),
+    final: 200 * sc((o.happiness - 40) / 40),
+    prosperity: 100 * sc(Math.log(o.income / 40000) / Math.log(100000 / 40000)),
+    equity: 100 * sc((0.38 - o.giniD) / 0.16),
+    sustainability: sustain ? 50 * Object.values(sustain.checks).filter(Boolean).length : 0,
+  };
+  return { total: Object.values(parts).reduce((a, b) => a + b, 0), parts, avgHappiness: avg };
+}
+
+// ---------- politics: approval sets how much can change next term ----------
+const START_POLICY = { taxLevel: 1, progressivity: 3, taxMix: 1, pensions: 1, retireAge: 2, workBenefits: 1, family: 1, health: 1, education: 1, landUse: 3, socialHousing: 3, rentControl: 2, bargaining: 3, jobProtection: 2, trade: 1, immigration: 1 };
+function approval(prevOut, out, prevPol, pol) {
+  const d = k => pol[k] - prevPol[k], up = v => Math.max(0, v), dn = v => Math.max(0, -v);
+  let a = 50 + 3 * (prevOut ? out.happiness - prevOut.happiness : 1.5);
+  a += -4 * up(d('taxLevel')) + 2 * dn(d('taxLevel')) - 4 * up(d('retireAge')) + 1.5 * dn(d('retireAge'));
+  for (const k of ['pensions', 'workBenefits', 'family', 'health', 'education']) a += -3 * dn(d(k)) + 1.5 * up(d(k));
+  a += -2 * up(d('landUse')) - 2 * dn(d('jobProtection')) - 1.5 * up(d('immigration')) - 1.5 * up(d('trade'));
+  a += -1.5 * (out.unemployment - 6) - P.infl.approval * Math.max(0, out.inflation - 4) - (out.flags.includes('debt crisis') ? 15 : 0) - (out.deficit > 5 ? 5 : 0);
+  return clamp(a, 5, 95);
+}
+const stepsAllowed = a => (a >= 65 ? 6 : a >= 50 ? 5 : a >= 35 ? 4 : 3);
+
+// ---------- three households (low, middle, high income) ----------
+function erfinv(x) { const a = 0.147, l = Math.log(1 - x * x), t = 2 / (Math.PI * a) + l / 2; return Math.sign(x) * Math.sqrt(Math.sqrt(t * t - l / a) - t); }
+function households(o, pol) {
+  const sig = g => 2 * erfinv(g), rel = (g, z) => Math.exp(sig(g) * z - sig(g) * sig(g) / 2);
+  const b = o.budget, privateShare = 1 - (b.revenue - b.pensions - b.work - b.fam) / 100;
+  const oopShare = b.healthTotal * (1 - P.healthPublicShare[pol.health]);
+  const mk = (name, z, hous) => { const r = rel(o.giniD, z), take = o.gdpIndex * r * privateShare;
+    return { name, takeHome: take, housing: hous, health: oopShare / (r * privateShare) }; };
+  return { list: [mk('Lower-income renters', -1.036, o.newcomerH * 1.25), mk('Middle-income family', 0, (o.insiderH + o.housing) / 2 * 0.9), mk('Higher-income owners', 1.282, o.housing * 0.5)],
+    childOdds: 100 * clamp(0.5 - 0.6 * o.ige, 0.08, 0.5) };
+}
+function pyramid(F, M) { const f = [], m = []; for (let a = 0; a <= 100; a += 5) { let sf = 0, sm = 0; for (let k = a; k < Math.min(a + 5, 101); k++) { sf += F[k]; sm += M[k]; } f.push(sf); m.push(sm); } return { f, m }; }
+const WIN_SCORE = 820, HAPPY_BAR = 65;
+function ending(happy, pass, total) { return pass ? (total >= WIN_SCORE ? 'Flourishing' : happy >= HAPPY_BAR ? 'Comfortable' : 'Solvent but joyless') : (happy >= HAPPY_BAR ? 'Borrowed time' : 'Decline'); }
+
+
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const f1 = v => v.toFixed(1), f0 = v => Math.round(v).toString(), f2 = v => v.toFixed(2);
+const money = v => '$' + (Math.round(v / 100) * 100).toLocaleString('en-US');
+
+// For each lever: what it is, what turning it up and down does, when it matters, the research line, the source.
+const TEXT = {
+  taxLevel: { what: 'The share of the economy the state collects in taxes and social contributions, from 20% of output (a lean state) to 43% (the highest-taxing democracies).', up: 'More money for pensions, health, schools and benefits, and room to run surpluses that pay down debt. Each step also slows productivity growth a little and nudges unemployment up, and raising taxes costs approval.', down: 'Faster growth and a popular tax cut. But every programme you keep still has to be paid for, and if revenue falls short the gap goes on the debt.', when: 'Needs are small in the 1960s, when the population is young. They climb steeply after 2000 as the baby boom retires. A tax take that balances the books in 1970 will not balance them in 2020.', quote: 'Raise a rate and you collect more, but less than the arithmetic says. People adjust.', src: 'Saez, Slemrod and Giertz; OECD, Tax and Economic Growth' },
+  progressivity: { what: 'How much more of each extra dollar the rich pay than the poor, from a single flat rate to very steep brackets.', up: 'Taxes close more of the gap between rich and poor, lowering the after-tax Gini and lifting the equality and trust parts of happiness.', down: 'Less revenue leaks away through avoidance and income shifting, and growth is slightly faster.', when: 'Leakage grows with the overall tax take, so steep brackets cost the most in a high-tax country. They pay off most when market inequality is rising, from the 1980s on.', quote: 'Markets set how unequal incomes start. Your tax and benefit choices decide how unequal they end up.', src: 'Causa and Hermansen, OECD' },
+  taxMix: { what: 'Where the revenue comes from: income and business taxes at one end, taxes on consumption and property at the other.', up: 'Toward consumption and property: faster growth, because taxes on spending and land discourage work and investment least. They also cannot flee abroad.', down: 'Toward income and business: the tax system redistributes more, because sales taxes take a bigger bite of a poor family’s budget than a rich one’s.', when: 'Before the mid-1980s capital stays at home and income taxes leak very little. As capital becomes mobile from the late 1980s, income and business taxes leak more every term. By 2005 a high-tax country that leans on them loses up to a fifth of its revenue.', quote: 'The taxes that hurt growth least are often the ones that fall hardest on ordinary households.', src: 'Johansson and co-authors, OECD' },
+  pensions: { what: 'How much of a retiree’s working income the public pension replaces, from a minimal floor to very generous.', up: 'Fewer old people in poverty, which lifts security and equality. With a minimal pension, about four in ten over-65s are poor.', down: 'Lower spending and slightly faster growth. Pension cuts are among the least popular moves in politics.', when: 'Cheap in 1960, when there are about six people of working age for every retiree. By the 2020s there are fewer than three, and the bill rises every term even if you never touch this lever.', quote: 'Pensions are the biggest cheque a government writes, and the hardest to shrink.', src: 'OECD, Pensions at a Glance' },
+  retireAge: { what: 'The age at which the public pension starts, from 60 to 70.', up: 'More people working and fewer drawing pensions: the single most powerful fix for an ageing budget. Some older workers who cannot keep going move onto disability benefits instead, so part of the saving leaks away.', down: 'A longer retirement, at the price of a much larger pension bill.', when: 'What feels fair depends on how long people live. In 1960, with life expectancy at 68, working to 65 already costs wellbeing. By 2030, with life expectancy above 82, working to 70 costs little. Raising the age is unpopular every time you do it.', quote: 'Raise the pension age and most people work longer. The ones who cannot end up on a different benefit.', src: 'Staubli and Zweimüller' },
+  workBenefits: { what: 'Unemployment insurance, disability and income support for people of working age.', up: 'Security and less poverty, and a cushion that makes recessions and trade shocks hurt less. It also lifts births slightly, because young families feel safer.', down: 'Slightly shorter job searches and lower costs. The saving is largest in recessions, when spending on these benefits jumps.', when: 'Its value shows in bad terms: the oil shocks, the import shock of the 2000s, the bank crisis and the pandemic. In those terms a weak safety net turns lost jobs into lost trust.', quote: 'A stronger safety net means slightly longer job searches. Slightly.', src: 'Cohen and Ganong' },
+  family: { what: 'Child care, parental leave and child benefits.', up: 'More parents, mostly mothers, in paid work, and somewhat more births, which improves the age balance decades later.', down: 'Saves up to 3.5% of output a year.', when: 'The effect on births is small and slow: a few tenths of a child per woman at best, building over two terms. Expensive housing for young renters can cancel it out.', quote: 'You can make children more affordable. You cannot buy a baby boom.', src: 'Luci-Greulich and Thévenon' },
+  health: { what: 'How health care is paid for, from mostly private insurance to universal free care.', up: 'Longer lives, fewer families ruined by medical bills, and more trust. Free care is used more, so the most generous setting costs a little more than universal care with modest co-payments.', down: 'Lower public spending. But systems that leave people uncovered cost more in total and leave poorer families paying a large share of their income.', when: 'Health needs grow every term as the population ages and medicine advances, so the public bill rises on its own, faster after 2000.', quote: 'There are several good ways to run a health system. Leaving people uncovered is not one of them.', src: 'Commonwealth Fund; RAND Health Insurance Experiment' },
+  education: { what: 'Public spending on schools, colleges and early childhood, from 3% to 7% of output.', up: 'Higher productivity, narrower pay gaps and longer lives.', down: 'Money now for other things.', when: 'The slowest lever in the game: a change takes about five terms to work through the workforce. Its payoff more than doubles after the mid-1980s, when technology starts rewarding skills more.', quote: 'Years in a classroom do not make a country richer. What gets learned there does, a generation later.', src: 'Hanushek and Woessmann; Heckman' },
+  landUse: { what: 'How easy it is to build homes, from very restrictive zoning to very permissive.', up: 'More homes get built, housing costs fall, and workers can move to where jobs are most productive. Neighbourhoods change quickly, which erodes trust among existing residents and costs approval.', down: 'Stable neighbourhoods and contented homeowners, but rising housing costs that fall hardest on young renters and hold down births.', when: 'Housing costs drift up every term as new households form. Population growth and immigration push them up faster.', quote: 'Housing gets cheaper when more of it gets built.', src: 'OECD, Brick by Brick; Hsieh and Moretti' },
+  socialHousing: { what: 'How many homes the state builds or funds to rent below market prices.', up: 'Lower housing costs, above all for renters.', down: 'Saves up to 1.3% of output a year.', when: 'Works slowly, one term at a time, like any building programme.', quote: 'Every fix other than building moves the cost onto someone else.', src: 'OECD, Brick by Brick' },
+  rentControl: { what: 'Limits on how fast rents can rise for people who already have a lease.', up: 'Immediate relief for sitting tenants. Over time landlords sell or convert their units, the rental stock shrinks, and newcomers pay more.', down: 'Market rents for everyone, and more homes to let in the long run.', when: 'The damage builds up: each term of strict control shrinks supply further, and the shortfall outlasts the policy.', quote: 'Rent control protects the people who already have a lease, at the expense of the people looking for one.', src: 'Diamond, McQuade and Qian' },
+  bargaining: { what: 'How wages are set, from firm-by-firm deals with few unions to economy-wide agreements.', up: 'Narrower pay gaps before any tax is collected, and more social trust. A small cost in jobs and productivity.', down: 'Pay spreads out, but wages adjust quickly when the economy is hit.', when: 'Matters most during the oil shocks of the 1970s. With wide bargaining, a jump in oil prices becomes a wage-price spiral: unions win raises to catch up with prices, firms raise prices again, and inflation runs into double digits. In calm years the costs are small.', quote: 'When fewer workers bargain together, pay spreads out.', src: 'OECD union and bargaining brief; Bruno and Sachs' },
+  jobProtection: { what: 'How hard it is to dismiss workers, from hire-and-fire to very strict rules.', up: 'Security for people with jobs, which people value directly.', down: 'Firms hire more freely and workers move to more productive firms, which speeds growth and shortens recessions.', when: 'Cheap in the 1960s, when the economy is stable. From the 1980s, as technology and trade reshuffle jobs faster, strict rules slow growth more every term and make each recession last longer.', quote: 'Make jobs harder to lose and they become harder to find.', src: 'Cahuc and Palladino; Martin and Scarpetta' },
+  trade: { what: 'How open the economy is to imports and foreign competition.', up: 'Faster productivity growth, and lower inflation as cheaper imports hold prices down.', down: 'Protection for exposed industries, at the cost of slower growth.', when: 'The gains grow as world trade expands after 1985. Between 2000 and 2012 a giant new exporter enters world markets: very open economies lose factory jobs in particular towns, inequality rises, and trust falls unless the safety net catches those workers.', quote: 'Trade makes the country richer and some towns poorer, and the towns do not bounce back on their own.', src: 'Autor, Dorn and Hanson' },
+  immigration: { what: 'Net migration, from closed borders to about 0.8% of the population a year.', up: 'A younger population, more workers per retiree and more growth. It also pushes up housing costs, and when unemployment is high it strains trust between newcomers and residents.', down: 'Slower population growth and an older country.', when: 'Worth more after 2000, when the baby boom retires. Hardest in high-unemployment terms such as the early 1980s.', quote: 'Immigrants who arrive young and working ease the ageing squeeze. They age too.', src: 'OECD International Migration Outlook; US National Academies' },
+};
+
+// World events: shown as a pop-up when the term in which they strike begins.
+const EVENTS = {
+  1972: { title: 'The oil embargo', story: 'A cartel of oil-exporting states cuts production and the price of crude quadruples within months. Factories, farms and commuters all run on oil, so the import bill jumps overnight and every price in the shops starts to climb.', real: 'In October 1973 Arab members of OPEC embargoed oil to countries that had backed Israel in the Yom Kippur War. Oil prices rose about fourfold by early 1974. Inflation in the rich democracies reached double digits, unemployment rose, and the post-war boom ended for good.', means: ['Expect inflation, slower growth and rising unemployment whatever you do.', 'Wide collective bargaining turns the price shock into a wage-price spiral. Large deficits add fuel.', 'Strict job protection makes the unemployment stick; generous benefits soften it.'], src: 'CORE Econ, The Economy; Bruno and Sachs' },
+  1976: { title: 'The second oil shock', story: 'A revolution topples the government of a major oil producer and its exports stop. Panic buying follows, and in 1979 the oil price doubles again, landing on an economy that never fully recovered from the first shock.', real: 'The 1979 Iranian revolution cut oil output and prices roughly doubled. Inflation in most rich countries peaked above 10% around 1980.', means: ['Inflation already in the system makes this shock worse than the first.', 'The same levers matter: bargaining, deficits and job protection.', 'Whatever inflation you allow now sets how painful the next term will be.'], src: 'CORE Econ, The Economy' },
+  1980: { title: 'The central bank draws a line', story: 'The new governor of the central bank announces that inflation will be broken, whatever it takes. Interest rates go higher than anyone alive can remember, and they stay there.', real: 'Between 1979 and 1981 the US Federal Reserve under Paul Volcker pushed short-term interest rates close to 20%, and other central banks followed. The result was the deepest recession since the 1930s, and the end of high inflation for forty years.', means: ['The higher inflation ran in the 1970s, the deeper this recession.', 'Real interest rates stay high through the 1990s, so debt becomes expensive to carry.', 'Countries that kept inflation low in the 1970s get off lightly.'], src: 'Federal Reserve History' },
+  2000: { title: 'A giant joins world trade', story: 'A vast low-wage economy opens to world markets and becomes the world’s workshop. Shops fill with cheaper goods, and factory towns that made the same goods start to close.', real: 'China joined the World Trade Organization in 2001 and its exports surged. Research by Autor, Dorn and Hanson found manufacturing job losses concentrated in exposed regions, where wages and employment stayed depressed a decade later.', means: ['Very open economies get cheaper goods but lose factory jobs in particular towns, and inequality rises.', 'Generous unemployment and income support limit the damage to trust.', 'The shock lasts three terms, until 2012.'], src: 'Autor, Dorn and Hanson' },
+  2008: { title: 'The banks fail', story: 'A housing boom financed with complicated debt collapses. Banks discover they cannot value what they own, stop lending to each other, and several fail. Credit freezes across the world.', real: 'The 2008 global financial crisis began in the US housing market and peaked with the failure of Lehman Brothers. Output fell in half of all countries the next year. A decade later, about 85% of countries that had a banking crisis were still below their pre-crisis path.', means: ['About 4% of output is lost for good, or 6% if your debt is already above 100% of output.', 'Rescuing the banks adds 6% of output to the debt.', 'Unemployment rises; job protection makes it last longer.'], src: 'IMF, Lasting Effects' },
+  2020: { title: 'Pandemic, then a price surge', story: 'A new virus spreads around the world and workplaces close for months. When they reopen, supply chains jam and an energy crisis follows, and prices jump faster than they have in forty years.', real: 'COVID-19 cut OECD output by 4.8% in 2020, a deeper fall than in 2008. Governments borrowed heavily to keep workers paid. Inflation in 2021 to 2023 was the highest since the early 1980s.', means: ['Strong health systems and safety nets make the emergency cheaper for the budget.', 'Prices jump; wide bargaining makes the surge last longer.', 'Debt rises by 3% to 10% of output, depending on your safety net.'], src: 'OECD, Tax Policy Reforms 2021' },
+};
+const SOURCES = [
+  ['OECD, income redistribution through taxes and transfers', 'https://cepr.org/voxeu/columns/income-redistribution-through-taxes-and-transfers-across-oecd-countries'],
+  ['OECD Society at a Glance 2024 (fertility)', 'https://www.oecd.org/en/publications/society-at-a-glance-2024_918d8db3-en.html'],
+  ['OECD Pensions at a Glance', 'https://www.oecd.org/en/publications/pensions-at-a-glance-2025_e40274c1-en/full-report/public-expenditure-on-pensions_ddc9a2dd.html'],
+  ['OECD Brick by Brick (housing)', 'https://www.oecd.org/en/publications/brick-by-brick_b453b043-en'],
+  ['World Happiness Report', 'https://www.worldhappiness.report/faq/'],
+  ['Luci-Greulich and Thévenon, family policy and fertility', 'https://link.springer.com/doi/10.1007/s10680-013-9295-4'],
+  ['Diamond, McQuade and Qian, rent control', 'https://www.aeaweb.org/doi/10.1257/aer.20181289'],
+  ['Staubli and Zweimüller, retirement age', 'https://econpapers.repec.org/RePEc:eee:pubeco:v:108:y:2013:i:c:p:17-32'],
+  ['Cohen and Ganong, unemployment insurance', 'https://www.nber.org/papers/w32832.pdf'],
+  ['Autor, Dorn and Hanson, trade shocks', 'https://www.nber.org/papers/w21906.pdf'],
+  ['Acemoglu and Restrepo, automation and wages', 'https://par.nsf.gov/servlets/purl/10398716'],
+  ['Bruno and Sachs, the oil shocks and stagflation', 'https://www.nber.org/papers/w0382.pdf'],
+  ['CORE Econ, oil and commodity price shocks', 'https://books.core-econ.org/the-economy/macroeconomics/04-inflation-and-employment-09-global-oil-other-commodity-price-shocks.html'],
+  ['IMF, the global recovery ten years after the crisis', 'https://www.imf.org/en/blogs/articles/2018/10/03/blog-lasting-effects-the-global-economic-recovery-10-years-after-the-crisis'],
+  ['Herndon, Ash and Pollin, debt and growth', 'https://doi.org/10.1093/cje/bet075'],
+  ['Commonwealth Fund, Mirror, Mirror 2024', 'https://www.commonwealthfund.org/publications/fund-reports/2024/sep/mirror-mirror-2024'],
+];
+const INDICATORS = [ // key, label, format, +1 if higher is better, -1 if lower is better, 0 neutral
+  ['income', 'Income per person', money, 1], ['happiness', 'Happiness index', f1, 1], ['inflation', 'Inflation % a year', f1, -1], ['unemployment', 'Unemployment %', f1, -1],
+  ['employment', 'Employment rate %', f1, 1], ['giniD', 'Gini after tax', f2, -1], ['giniM', 'Gini before tax', f2, -1], ['poverty', 'Poverty rate %', f1, -1],
+  ['tfr', 'Births per woman', f2, 0], ['e0', 'Life expectancy', f1, 1], ['oldAge', 'Over-65s per 100 aged 20 to 64', f0, 0], ['housing', 'Housing cost, % of income', f0, -1],
+  ['trust', 'Social trust', f0, 1], ['debt', 'Public debt, % of output', f0, -1], ['deficit', 'Deficit, % of output', f1, -1],
+];
+const PARTS = [['income', 'Income', '#0d6b5a'], ['health', 'Health', '#5d7f96'], ['security', 'Security', '#b9836a'], ['trust', 'Trust', '#8a7fb0'], ['equality', 'Equality', '#a86a00']];
+const SCOREPARTS = [['lifetime', 'Wellbeing across all 18 terms', 400], ['final', 'Happiness in 2032', 200], ['prosperity', 'Prosperity in 2032', 100], ['equity', 'Equity in 2032', 100], ['sustainability', 'Self-sustaining after 2032', 200]];
+const BENCH = [['Do nothing: keep the 1960 settings for 72 years', 276], ['A typical random strategy', 346], ['The best set-and-forget strategy our tests found', 782], ['Needed to win', WIN_SCORE], ['The best strategy our tests found', 858]];
+const grade = t => (t >= WIN_SCORE ? 'A' : t >= 700 ? 'B' : t >= 550 ? 'C' : t >= 400 ? 'D' : 'F');
+const ENDTEXT = {
+  'Flourishing': 'You won. Across 72 years your country was prosperous, fair and happy, and it can carry on unchanged for another twenty. Our tests found no way to get here without changing course along the way.',
+  'Comfortable': 'A solvent, contented country, but not a win. To flourish you need a score of ' + WIN_SCORE + ', which takes wellbeing across all 72 years, not just at the end.',
+  'Solvent but joyless': 'The books balance and the country can carry on, but its people are less happy than they could be.',
+  'Borrowed time': 'People are content today. Freeze your policies and run the clock to 2052, and the debt or the shrinking workforce catches up with them.',
+  'Decline': 'Neither happy nor sustainable. Most games end here: the trade-offs bite.',
+};
+
+const fresh = () => ({ s: newGame(), base: { ...START_POLICY }, draft: { ...START_POLICY }, allow: 5, approval: 55, policies: [], approvals: [], prevF: null, prevM: null, done: false, sustain: null, score: null, seen: {} });
+const G = fresh();
+const termIndex = () => G.s.history.length;
+const used = () => KEYS.reduce((t, k) => t + Math.abs(G.draft[k] - G.base[k]), 0);
+const lastOut = () => G.s.history[G.s.history.length - 1];
+
+function encode() { const A = 'abcdefghijklmnopqrstuvwxy'; return G.policies.map(p => { let o = ''; for (let i = 0; i < 16; i += 2) o += A[p[KEYS[i]] * 5 + p[KEYS[i + 1]]]; return o; }).join(''); }
+function decode(code) { const A = 'abcdefghijklmnopqrstuvwxy', out = []; if (!/^[a-y]+$/.test(code) || code.length % 8) return null;
+  for (let t = 0; t < code.length / 8; t++) { const p = {}; for (let i = 0; i < 8; i++) { const v = A.indexOf(code[t * 8 + i]); p[KEYS[2 * i]] = Math.floor(v / 5); p[KEYS[2 * i + 1]] = v % 5; } out.push(p); } return out.slice(0, P.terms); }
+function save() { try { localStorage.setItem('tradeoffs-game-v3', encode()); } catch (e) { /* storage is optional */ } }
+function applyTerm(pol) {
+  const prevOut = lastOut() || null, prevPol = G.policies.length ? G.policies[G.policies.length - 1] : START_POLICY;
+  G.prevF = G.s.F; G.prevM = G.s.M;
+  G.s = step(G.s, pol); const o = lastOut();
+  G.approval = approval(prevOut, o, prevPol, pol); G.allow = stepsAllowed(G.approval);
+  G.policies.push({ ...pol }); G.approvals.push(G.approval); G.base = { ...pol }; G.draft = { ...pol };
+  G.sustain = sustainability(G.s, pol); G.score = score(G.s.history, G.sustain);
+  if (termIndex() >= P.terms) G.done = true;
+}
+function replay(list) { for (const p of list) if (!G.done) applyTerm(p); for (const y in EVENTS) if (+y < G.s.year) G.seen[y] = true; }
+
+function spark(key) { const h = G.s.history; if (h.length < 2) return '';
+  const v = h.map(o => o[key]), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
+  const pts = v.map((y, i) => [2 + 60 * i / (v.length - 1), 19 - 16 * (y - lo) / r]);
+  return `<svg class="spark" viewBox="0 0 64 22" aria-hidden="true"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}"/><circle cx="${pts[pts.length - 1][0].toFixed(1)}" cy="${pts[pts.length - 1][1].toFixed(1)}" r="2.2"/></svg>`; }
+function tile(def, o, prev) { const [key, lab, fmt, dir] = def, v = o[key]; let d = '';
+  if (prev) { const ch = v - prev[key], small = Math.abs(ch) < (key.startsWith('gini') || key === 'tfr' ? 0.005 : key === 'income' ? 50 : 0.05);
+    const cls = small || dir === 0 ? 'flat' : (ch * dir > 0 ? 'good' : 'bad');
+    d = `<span class="delta ${cls}">${small ? 'no change' : (ch > 0 ? '+' : '−') + fmt(Math.abs(ch))}</span>`; }
+  return `<div class="tile"><span class="lab">${lab}</span><div class="row"><span class="val">${fmt(v)}</span>${spark(key)}</div>${d}</div>`; }
+function pyramidSvg() { const cur = pyramid(G.s.F, G.s.M), prev = G.prevF ? pyramid(G.prevF, G.prevM) : null;
+  const max = Math.max(...cur.f, ...cur.m, ...(prev ? prev.f.concat(prev.m) : [])), W = 300, half = 128, rowH = 9, top = 6;
+  let s = `<svg viewBox="0 0 ${W} ${top + 21 * rowH + 16}" role="img" aria-label="Population pyramid by five-year age group" style="width:100%;max-width:360px">`;
+  for (let i = 0; i < 21; i++) { const y = top + (20 - i) * rowH, wm = half * cur.m[i] / max, wf = half * cur.f[i] / max;
+    s += `<rect x="${(150 - 11 - wm).toFixed(1)}" y="${y}" width="${wm.toFixed(1)}" height="${rowH - 1.5}" fill="var(--male)"/><rect x="161" y="${y}" width="${wf.toFixed(1)}" height="${rowH - 1.5}" fill="var(--female)"/>`;
+    if (i % 4 === 0) s += `<text x="150" y="${y + 7}" text-anchor="middle">${i * 5}</text>`;
+    if (prev) { const pm = half * prev.m[i] / max, pf = half * prev.f[i] / max;
+      s += `<line x1="${(139 - pm).toFixed(1)}" x2="${(139 - pm).toFixed(1)}" y1="${y}" y2="${y + rowH - 1.5}" stroke="var(--ink)" stroke-width="1.2"/><line x1="${(161 + pf).toFixed(1)}" x2="${(161 + pf).toFixed(1)}" y1="${y}" y2="${y + rowH - 1.5}" stroke="var(--ink)" stroke-width="1.2"/>`; } }
+  s += `<text x="70" y="${top + 21 * rowH + 11}" text-anchor="middle">men</text><text x="230" y="${top + 21 * rowH + 11}" text-anchor="middle">women</text></svg>`;
+  return s + `<p class="sub">Five-year age groups, youngest at the bottom.${prev ? ' Black ticks mark four years earlier.' : ''}</p>`; }
+
+function story(o, prev, pol) { const out = [], add = (t, src) => out.push(`<p>${t}${src ? ` <span class="src">${src}</span>` : ''}</p>`);
+  if (o.flags.includes('energy crisis')) add(`An oil shock hit. Oil prices multiplied, growth slowed and unemployment rose to ${f1(o.unemployment)}%.${pol.jobProtection >= 3 ? ' Strict job protection made the job losses stick.' : ''}`, 'Bruno and Sachs');
+  if (o.flags.includes('interest rate shock')) add(`The central bank raised interest rates to break inflation. Unemployment reached ${f1(o.unemployment)}%: the price of the inflation allowed in the 1970s.`, 'Federal Reserve History');
+  if (o.flags.includes('import shock')) add(`Imports from the new giant exporter closed factories in exposed towns. Unemployment is ${f1(o.unemployment)}%${pol.trade >= 3 && pol.workBenefits < 3 ? ', and with a thin safety net, trust is suffering' : ''}.`, 'Autor, Dorn and Hanson');
+  if (o.flags.includes('financial crisis')) add('The banks failed. About 4% of output is gone for good, and rescuing the banks added 6% of output to the debt.', 'IMF');
+  if (o.flags.includes('pandemic')) add('The pandemic closed the economy for a year. Emergency support went on the debt; a strong safety net and health system made it cheaper.', 'OECD');
+  if (o.flags.includes('debt crisis')) add('Lenders stopped lending. The debt was restructured, output fell 5%, trust collapsed and a recession follows next term.', 'Herndon, Ash and Pollin');
+  if (!prev) { add('Your first term is over. The country is young, growing fast and lightly taxed. The choices that matter most now will not show for a generation.', ''); return out.join(''); }
+  // inflation, with its causes
+  const prevPol = G.policies.length > 1 ? G.policies[G.policies.length - 2] : START_POLICY;
+  if (o.inflation >= 6 || o.inflation - prev.inflation > 2) { const why = [];
+    if (o.flags.includes('energy crisis') || o.flags.includes('price surge')) why.push('the jump in energy prices');
+    if ((o.flags.includes('energy crisis') || o.flags.includes('price surge')) && pol.bargaining >= 3) why.push('wide wage bargaining, which turned price rises into wage rises and back again');
+    if (prev.deficit > 3) why.push(`last term’s deficit of ${f1(prev.deficit)}% of output`);
+    if (o.unemployment < 4) why.push('a job market so tight that employers bid up wages');
+    if (prev.inflation >= 6) why.push('inflation already built into wage and price setting');
+    add(`Inflation averaged ${f1(o.inflation)}% a year${why.length ? `, driven by ${why.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ''}. It eats into savings and fixed incomes, and voters punish it.`, 'Bruno and Sachs');
+  } else if (prev.inflation - o.inflation > 2) add(`Inflation fell to ${f1(o.inflation)}% a year${o.flags.includes('interest rate shock') ? ', at the cost of the recession' : ''}.`, '');
+  if (o.housing - prev.housing > 1) add(`Housing costs rose to ${f0(o.housing)}% of income. ${pol.landUse <= 1 ? 'Tight land-use rules held building below household growth.' : pol.rentControl >= 3 ? 'Strict rent rules are shrinking the stock of homes to let.' : 'The population grew faster than the housing stock.'}`, 'OECD Brick by Brick');
+  if (o.housing - prev.housing < -0.8) add(`Housing costs fell to ${f0(o.housing)}% of income as building outpaced household growth.`, 'OECD Brick by Brick');
+  if (o.giniD - prev.giniD > 0.008) add(`Inequality after tax rose to ${f2(o.giniD)}. ${o.redistribution < prev.redistribution - 0.5 ? 'Your tax and benefit system now removes less of the gap.' : 'Pay gaps widened in the market as technology and trade rewarded some skills over others.'}`, 'Acemoglu and Restrepo');
+  if (o.giniD - prev.giniD < -0.008) add(`Inequality after tax fell to ${f2(o.giniD)}. Taxes and transfers now remove ${f0(o.redistribution)}% of the market gap.`, 'OECD');
+  if (o.unemployment - prev.unemployment > 1 && !o.flags.length) add(`Unemployment rose to ${f1(o.unemployment)}%.${pol.jobProtection >= 3 ? ' Strict job protection slowed hiring.' : ''}`, 'Cahuc and Palladino');
+  if (o.budget.revenue < prev.budget.revenue - 0.6 && pol.taxLevel === prevPol.taxLevel) add(`Tax revenue slipped to ${f1(o.budget.revenue)}% of output without any change in rates.${o.year > 1985 && pol.taxMix <= 1 ? ' As capital becomes mobile, income and business taxes leak abroad.' : ''}`, 'OECD');
+  if (o.debt - prev.debt > 8 && o.debt > 20) add(`Debt climbed to ${f0(o.debt)}% of output on an average deficit of ${f1(o.deficit)}%. Interest now takes ${f1(Math.max(0, o.budget.interest))}% of output.`, 'Herndon, Ash and Pollin');
+  if (o.debt - prev.debt < -6) add(o.debt >= 0 ? `Debt fell to ${f0(o.debt)}% of output.` : `The state now holds net savings worth ${f0(-o.debt)}% of output.`, '');
+  if (prev.tfr - o.tfr > 0.12) add(`Births fell to ${f2(o.tfr)} per woman. Most of that is a long shift toward smaller, later families; ${o.newcomerH > 30 ? 'expensive housing for young renters adds to it.' : 'family policy can only lean against it.'}`, 'OECD Society at a Glance');
+  if (o.oldAge - prev.oldAge > 2) add(`There are now ${f0(o.oldAge)} people over 65 for every 100 aged 20 to 64, up from ${f0(prev.oldAge)}. Pensions cost ${f1(o.budget.pensions)}% of output and public health care ${f1(o.budget.healthPublic)}%.`, 'OECD Pensions at a Glance');
+  if (o.retAge > o.e0 - 12 + 2) add(`Retiring at ${o.retAge} when people live to ${f0(o.e0)} on average leaves little rest at the end of a working life, and wellbeing suffers for it.`, 'Staubli and Zweimüller');
+  if (o.trust - prev.trust > 2) add(`Social trust rose to ${f0(o.trust)}.`, 'Algan and Cahuc');
+  if (o.trust - prev.trust < -2) add(`Social trust fell to ${f0(o.trust)}. Inequality, unemployment, inflation and rapid change all wear it down, and it is slow to rebuild.`, 'Algan and Cahuc');
+  if (o.elderlyPoverty >= 24) add(`${f0(o.elderlyPoverty)}% of over-65s live in poverty on the current pension.`, 'OECD Pensions at a Glance');
+  if (!out.length) add('A quiet term. The slow forces, ageing, skills and housing, kept moving underneath.', '');
+  return out.slice(0, 6).join(''); }
+function outlook(pol) { let f = G.s; for (let i = 0; i < 2; i++) f = step(f, pol, { noShocks: true }); const o = f.history[f.history.length - 1], n = lastOut(), w = [];
+  if (o.oldAge - n.oldAge > 3) w.push(`In eight years there will be ${f0(o.oldAge)} over-65s per 100 aged 20 to 64, against ${f0(n.oldAge)} now.`);
+  if (o.debt - n.debt > 10) w.push(`On current policy debt reaches ${f0(o.debt)}% of output in eight years.`);
+  if (o.housing - n.housing > 2) w.push(`Housing is on course to cost ${f0(o.housing)}% of income.`);
+  if (o.workingAge < n.workingAge * 0.98) w.push('The working-age population is about to start shrinking.');
+  const next = EVENTS[G.s.year + 4]; if (next) w.push(`Intelligence reports point to trouble abroad in the term after this one: ${next.title.toLowerCase()}.`);
+  return w; }
+
+function renderHeader() { const t = termIndex(), y = G.s.year;
+  $('yearLabel').textContent = y; $('termLabel').textContent = G.done ? 'Final reckoning' : `Term ${t + 1} of ${P.terms}`;
+  $('scoreLabel').textContent = G.score ? f0(G.score.total) : '0';
+  let h = ''; for (let i = 0; i < P.terms; i++) { const yr = 1960 + 4 * i; h += `<div class="${i < t ? 'done' : i === t ? 'now' : ''}${EVENTS[yr] ? ' event' : ''}" title="${yr} to ${yr + 4}${EVENTS[yr] ? ': ' + EVENTS[yr].title : ''}"></div>`; }
+  $('timeline').innerHTML = h; }
+function scoreBlock() { const sc = G.score; if (!sc) return '';
+  return `<div class="story"><h3>Score if the game ended now</h3><div class="scorebox"><span class="big">${f0(sc.total)}</span><div class="meterbar" role="img" aria-label="Score ${f0(sc.total)} of 1000; ${WIN_SCORE} needed to win"><span style="width:${(sc.total / 10).toFixed(1)}%"></span><i style="left:${WIN_SCORE / 10}%"></i></div></div>
+    <table>${SCOREPARTS.map(([k, lab, max]) => `<tr><td>${lab}</td><td class="num">${f0(sc.parts[k])} of ${max}</td></tr>`).join('')}</table>
+    <p class="sub">You need ${WIN_SCORE} of 1,000 and a country that passes the self-sustaining test in 2032. Wellbeing counts in every term, so a bad decade can never be fully made up.</p></div>`; }
+
+function renderReport() { const o = lastOut(), h = G.s.history, prev = h.length > 1 ? h[h.length - 2] : null;
+  if (!o) { $('report').innerHTML = `<header><h2>The country you inherit, 1960</h2></header>
+    <p>Ten million people, most of them young. Income is about $15,000 per person in today’s money. Families average 3.3 children and life expectancy is 68. Taxes take about a quarter of output, the welfare state is small, prices rise about 2.5% a year, and incomes have rarely been more equal. Debt is 30% of output.</p>
+    <div class="two"><div>${pyramidSvg()}</div><div class="story"><h3>How to play</h3><p>Set the 16 levers on the right, then govern for four years. Open “The trade-off” under any lever to see what it buys and what it costs. You can move only a few steps each term, and fewer when you are unpopular.</p><p>Your score, out of 1,000, counts wellbeing in every term, plus prosperity, equity and happiness in 2032 and whether the country can carry on unchanged. To win you need ${WIN_SCORE} and a self-sustaining country. No strategy that holds still has managed it in our tests.</p><p>Six world events are coming, and every player meets the same ones. The right settings in 1965 are not the right settings in 2025.</p></div></div>`; return; }
+  const pol = G.policies[G.policies.length - 1], hh = households(o, pol), w = G.done ? [] : outlook(pol);
+  const parts = PARTS.map(([k, lab, col]) => [lab, col, 100 * P.happyWeights[k] * o.happinessParts[k]]);
+  const b = o.budget, spend = [['Pensions', b.pensions], ['Health', b.healthPublic], ['Education', b.edu], ['Benefits', b.work + b.fam], ['Housing', b.soc], ['Everything else', b.core], ['Interest', Math.max(0, b.interest)]];
+  const ev = EVENTS[o.year - 4];
+  $('report').innerHTML = `<header><h2>State of the Nation, ${o.year}</h2><span>${ev ? `<button type="button" class="pill warn" data-event="${o.year - 4}">${esc(ev.title)}: read again</button> ` : ''}${o.flags.filter(x => x === 'debt crisis').map(x => `<span class="pill bad">${x}</span>`).join(' ')} <span class="pill ${G.approval >= 50 ? 'good' : 'warn'}">approval ${f0(G.approval)}%</span></span></header>
+    <div class="story"><h3>What happened and why</h3>${story(o, prev, pol)}</div>
+    <div class="tiles">${INDICATORS.map(d => tile(d, o, prev)).join('')}</div>
+    ${scoreBlock()}
+    <div class="two"><div><h3>Population, ${f1(o.pop / 1e6)} million</h3>${pyramidSvg()}</div>
+      <div class="story"><h3>Happiness ${f1(o.happiness)} of 100</h3><div class="bar" role="img" aria-label="Happiness by component">${parts.map(p => `<span style="width:${p[2].toFixed(1)}%;background:${p[1]}" title="${p[0]} ${p[2].toFixed(1)}"></span>`).join('')}</div>
+        <div class="legend">${parts.map(p => `<span><i style="background:${p[1]}"></i>${p[0]} ${p[2].toFixed(1)}</span>`).join('')}</div>
+        <h3 style="margin-top:8px">Budget, % of output</h3><table><tr><td>Revenue</td><td class="num">${f1(b.revenue)}</td></tr>${spend.map(r => `<tr><td>${r[0]}</td><td class="num">${f1(r[1])}</td></tr>`).join('')}<tr><th>Total spending</th><th class="num">${f1(b.spending)}</th></tr></table></div></div>
+    <div class="story"><h3>Three households</h3><div class="hh">${hh.list.map(x => `<div class="tile"><span class="lab">${x.name}</span><span class="val">${money(x.takeHome / 100 * P.dollars1960)}</span><span class="sub">income per person after taxes and benefits</span><span class="sub">housing ${f0(x.housing)}% of income</span><span class="sub">medical bills ${f1(x.health)}%</span></div>`).join('')}</div>
+      <p class="sub">A child born into the lower-income household has a ${f0(hh.childOdds)}% chance of reaching the top half.</p></div>
+    ${w.length ? `<div class="story"><h3>What is coming</h3>${w.map(x => `<p><span class="pill warn">warning</span> ${x}</p>`).join('')}</div>` : ''}`; }
+
+function renderCabinet() { if (G.done) { $('cabinet').innerHTML = `<header><h2>Your final settings</h2></header><div class="scroll"><table>${LEVERS.map(([k, g, lab, opts]) => `<tr><td>${lab}</td><td>${opts[G.base[k]]}</td></tr>`).join('')}</table></div>`; return; }
+  const u = used(), left = G.allow - u, y = G.s.year, pv = step(G.s, G.draft), po = pv.history[pv.history.length - 1];
+  let h = `<header><h2>Cabinet, ${y} to ${y + 4}</h2><span class="sub">Each lever runs from setting 1 to 5. Underlined is where it stands now.</span></header>`;
+  let group = '';
+  for (const [k, g, lab, opts] of LEVERS) { if (g !== group) { if (group) h += '</div>'; group = g; h += `<div class="group"><h3>${g}</h3>`; }
+    const t = TEXT[k], ch = G.draft[k] !== G.base[k];
+    h += `<div class="lever${ch ? ' changed' : ''}"><div class="head"><span class="name">${lab}</span><span class="setting">${esc(opts[G.draft[k]])}</span></div><div class="seg" role="group" aria-label="${lab}">`;
+    for (let v = 0; v < 5; v++) { const cost = Math.abs(v - G.base[k]) - Math.abs(G.draft[k] - G.base[k]);
+      h += `<button type="button" id="lv-${k}-${v}" data-k="${k}" data-v="${v}" class="${v === G.draft[k] ? 'on' : ''}${v === G.base[k] ? ' was' : ''}" ${cost > left ? 'disabled' : ''} aria-pressed="${v === G.draft[k]}" title="${esc(opts[v])}">${v + 1}</button>`; }
+    h += `</div><details id="d-${k}"${G.open === k ? ' open' : ''}><summary>The trade-off</summary><dl><dt>What it is</dt><dd>${t.what}</dd><dt>Turn it up</dt><dd>${t.up}</dd><dt>Turn it down</dt><dd>${t.down}</dd><dt>When it matters</dt><dd>${t.when}</dd></dl><blockquote>${t.quote} <span class="src">${t.src}</span></blockquote></details></div>`; }
+  h += `</div><div class="sticky"><div class="meter"><span>Reform capacity <b>${u} of ${G.allow}</b> steps used</span><span>Forecast for ${y + 4}: deficit <b>${f1(po.deficit)}%</b>, debt <b>${f0(po.debt)}%</b>, inflation <b>${f1(po.inflation)}%</b></span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" id="resetBtn">Undo changes</button><button type="button" class="btn" id="goBtn">Govern ${y} to ${y + 4}</button></div></div>`;
+  $('cabinet').innerHTML = h; }
+
+function renderEnd() { if (!G.done) { $('endMount').innerHTML = ''; return; }
+  const o = lastOut(), su = G.sustain, sc = G.score, e = ending(o.happiness, su.pass, sc.total), code = encode();
+  const four = [['Prosperous', o.income >= 55000, `Income per person ${money(o.income)}. The bar is $55,000, about where the rich world stands today.`], ['Equitable', o.giniD <= 0.29, `Gini after tax ${f2(o.giniD)}. The bar is 0.29.`], ['Happy', sc.avgHappiness >= 60, `Average happiness across all 18 terms ${f1(sc.avgHappiness)}; ${f1(o.happiness)} in 2032. The bar is an average of 60.`], ['Self-sustaining', su.pass, `Frozen policy to 2052: debt ${f0(su.debt2052)}% of output, working-age population ${su.workingAgeChange >= 0 ? '+' : '−'}${f0(Math.abs(su.workingAgeChange))}%.`]];
+  $('endMount').innerHTML = `<section class="panel end"><header><div><h3>2032: the final reckoning</h3><h2>${e}: ${f0(sc.total)} points, grade ${grade(sc.total)}</h2></div></header><p style="max-width:66ch">${ENDTEXT[e]}</p>
+    <div class="checks">${four.map(c => `<div class="check ${c[1] ? 'yes' : ''}"><b>${c[0]}: ${c[1] ? 'yes' : 'no'}</b><span class="sub">${c[2]}</span></div>`).join('')}</div>
+    <div class="two"><div class="scroll"><table><tr><th>Your score</th><th class="num">Points</th></tr>${SCOREPARTS.map(([k, lab, max]) => `<tr><td>${lab}</td><td class="num">${f0(sc.parts[k])} of ${max}</td></tr>`).join('')}<tr><th>Total</th><th class="num">${f0(sc.total)} of 1,000</th></tr></table></div>
+      <div class="scroll"><table><tr><th>How that compares</th><th class="num">Points</th></tr>${BENCH.map(b => `<tr><td>${b[0]}</td><td class="num">${b[1]}</td></tr>`).join('')}<tr><th>You</th><th class="num">${f0(sc.total)}</th></tr></table></div></div>
+    <div class="story"><h3>Share this country</h3><p class="sub">Anyone who opens this page with the code below after a # in the address replays your 18 decisions.</p><code class="share" id="shareCode">g-${code}</code>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" id="copyBtn">Copy code</button><button type="button" class="btn" id="againBtn">Play again</button></div></div></section>`; }
+
+let lastFocus = null;
+function showEvent(y) { const ev = EVENTS[y]; if (!ev) return; lastFocus = document.activeElement;
+  $('modalCard').innerHTML = `<h3>${y} to ${+y + 4}: world event</h3><h2 id="modalTitle">${esc(ev.title)}</h2><p>${ev.story}</p>
+    <div class="real"><h3>What really happened</h3><p>${ev.real}</p><span class="src">${ev.src}</span></div>
+    <div class="story"><h3>What it means for your decisions</h3><ul>${ev.means.map(m => `<li>${m}</li>`).join('')}</ul></div>
+    <div><button type="button" class="btn" id="closeModal">Back to the cabinet</button></div>`;
+  $('modal').hidden = false; $('closeModal').focus(); }
+function closeEvent() { $('modal').hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+function maybeEvent() { const y = G.s.year; if (!G.done && EVENTS[y] && !G.seen[y]) { G.seen[y] = true; showEvent(y); } }
+
+function render() { renderHeader(); renderEnd(); renderReport(); renderCabinet(); }
+document.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) { if (ev.target === $('modal')) closeEvent(); return; }
+  if (t.dataset.k) { G.draft[t.dataset.k] = +t.dataset.v; renderCabinet(); const again = $(t.id); if (again) again.focus(); }
+  else if (t.dataset.event) showEvent(t.dataset.event);
+  else if (t.id === 'closeModal') closeEvent();
+  else if (t.id === 'resetBtn') { G.draft = { ...G.base }; renderCabinet(); }
+  else if (t.id === 'goBtn') { applyTerm(G.draft); save(); if (G.done) { try { location.hash = 'g-' + encode(); } catch (e) { /* hash is optional */ } } render(); window.scrollTo({ top: 0 }); maybeEvent(); }
+  else if (t.id === 'againBtn') { try { localStorage.removeItem('tradeoffs-game-v3'); location.hash = ''; } catch (e) { /* optional */ } Object.assign(G, fresh()); render(); window.scrollTo({ top: 0 }); }
+  else if (t.id === 'copyBtn') { const c = $('shareCode').textContent; (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(() => { t.textContent = 'Copied'; }).catch(() => { t.textContent = 'Select the code and copy it'; }); } });
+document.addEventListener('toggle', ev => { const d = ev.target; if (d.tagName === 'DETAILS' && d.id && d.id.startsWith('d-')) G.open = d.open ? d.id.slice(2) : (G.open === d.id.slice(2) ? null : G.open); }, true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('modal').hidden) closeEvent(); });
+$('sources').innerHTML = SOURCES.map(s => `<li><a href="${s[1]}">${esc(s[0])}</a></li>`).join('');
+(function boot() { let list = null; const hsh = (location.hash || '').replace(/^#/, '');
+  if (hsh.startsWith('g-')) list = decode(hsh.slice(2));
+  if (!list) { try { const sv = localStorage.getItem('tradeoffs-game-v3'); if (sv) list = decode(sv); } catch (e) { /* optional */ } }
+  if (list) replay(list); render(); })();
+</script>
+</body>
+</html>
