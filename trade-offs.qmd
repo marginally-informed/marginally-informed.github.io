@@ -1,0 +1,7 @@
+---
+title: "Trade-Offs"
+---
+
+*Trade-offs* is a society simulator. You govern a fictional country from 1960 to 2032, one four-year term at a time, and the game scores how well your choices work out.
+
+The game is not published yet. When it is, it will be linked from this page.

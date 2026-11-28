@@ -1,0 +1,14 @@
+---
+title: "Marginally Informed"
+subtitle: "Economics at the margin of expertise."
+listing:
+  contents: posts
+  sort: "date desc"
+  type: default
+  max-items: 5
+  fields: [date, title, description]
+---
+
+A weekly blog on economics, government and the people the headline numbers miss.
+
+## Latest posts

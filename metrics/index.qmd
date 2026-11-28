@@ -1,0 +1,10 @@
+---
+title: "Metrics"
+---
+
+The dashboard is under construction. Planned measures:
+
+- **Better consumer inflation:** the price of a fixed household basket, broken out by income group, from Statistics Canada and BLS microdata.
+- **Class structure and mobility (US, Canada, EU):** the Luxembourg Income Study, EU-SILC from Eurostat, the OECD Income Distribution Database, and the US Survey of Consumer Finances.
+- **Minimum wage:** the wage needed to support one adult, and separately two working parents, covering rent, food, utilities, transport, savings and other costs.
+- **Housing:** rents, starts and vacancy by city.

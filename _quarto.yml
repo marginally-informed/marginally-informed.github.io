@@ -1,0 +1,31 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Marginally Informed"
+  description: "Economics at the margin of expertise."
+  site-url: https://marginally-informed.github.io
+  navbar:
+    left:
+      - about.qmd
+      - text: Posts
+        href: posts/index.qmd
+      - text: Metrics
+        href: metrics/index.qmd
+      - text: Trade-Offs
+        href: trade-offs.qmd
+    right:
+      - text: Bluesky
+        href: https://bsky.app/profile/marginallyinformed.bsky.social
+  page-footer: "Marginally Informed. Views are the author's own and are not those of any employer."
+
+format:
+  html:
+    theme: journal
+    toc: false
+    # Turn on comments once GitHub Discussions is enabled on this repository
+    # and the Giscus app is installed:
+    # comments:
+    #   giscus:
+    #     repo: marginally-informed/marginally-informed.github.io
